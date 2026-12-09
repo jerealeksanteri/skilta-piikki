@@ -31,6 +31,12 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class AdminUserOut(UserOut):
+    """A member as listed for admins: with their open (unpaid or payment_pending) fiscal debts."""
+
+    fiscal_debt_total: Money = Decimal("0.00")
+
+
 class MeOut(UserOut):
     fiscal_debt_total: Money = Decimal("0.00")
     total_balance: Money = Decimal("0.00")
