@@ -6,10 +6,9 @@ from app.auth.telegram import get_current_user, require_admin
 from app.database import get_db
 from app.models.fiscal_debt import FiscalDebt
 from app.models.user import User
-from app.money import ZERO, to_cents
+from app.money import to_cents
 from app.schemas.user import MeOut, UserBulkCreate, UserCreate, UserOut
 from app.services.audit import diff, record, snapshot
-from app.services.ledger import record_adjustment
 from app.services.messaging import send_event_message
 
 router = APIRouter()
@@ -127,27 +126,22 @@ def bulk_create_users(
     return created
 
 
-@router.delete("/users/all")
-def delete_all_non_admin_users(
+@router.put("/users/deactivate-all")
+def deactivate_all_non_admin_users(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    users = db.query(User).filter(User.is_admin == False).all()  # noqa: E712
-    count = 0
-    balance_total = sum((u.balance for u in users), ZERO)
+    """Deactivate every active non-admin member, exactly like the single action.
+
+    Balances are kept (they stay owed, and become debts when a period closes).
+    No Telegram messages are sent, so nobody is messaged en masse.
+    """
+    users = db.query(User).filter(User.is_admin == False, User.is_active == True).all()  # noqa: E712
     for user in users:
         user.is_active = False
-        if user.balance != 0:
-            record_adjustment(db, user, -user.balance, "Balance reset by an admin (all members reset)", admin.id)
-        count += 1
-    record(
-        db,
-        admin,
-        "user.reset_all",
-        note=f"Deactivated {count} non-admin members and set their balances to 0 (they totalled {balance_total} €)",
-    )
+    record(db, admin, "user.deactivate_all", note=f"Deactivated {len(users)} non-admin members")
     db.commit()
-    return {"deactivated": count}
+    return {"deactivated": len(users)}
 
 
 @router.put("/users/{user_id}/activate", response_model=UserOut)

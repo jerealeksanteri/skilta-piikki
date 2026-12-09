@@ -85,6 +85,7 @@ const ACTION_LABELS: Record<string, string> = {
   'user.create': 'Added member',
   'user.bulk_create': 'Added members',
   'user.reset_all': 'Reset all members',
+  'user.deactivate_all': 'Deactivated all members',
   'user.activate': 'Approved member',
   'user.deactivate': 'Deactivated member',
   'user.promote': 'Made admin',

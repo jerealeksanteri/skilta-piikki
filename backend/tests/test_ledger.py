@@ -72,20 +72,6 @@ def test_fiscal_close_resets_through_adjustments(db, make_user, client_as):
     assert _balance_matches_ledger(db)
 
 
-def test_reset_all_uses_adjustments(db, make_user, client_as):
-    admin = make_user("Admin", is_admin=True)
-    alice = make_user("Alice")
-    db.add(Transaction(user_id=alice.id, type="payment", amount=Decimal("4.50"), status="approved"))
-    alice.balance = Decimal("4.50")
-    db.commit()
-
-    client_as(admin).delete("/api/users/all")
-
-    (adj,) = db.query(Transaction).filter(Transaction.type == "adjustment").all()
-    assert (adj.user_id, adj.amount, adj.created_by_id) == (alice.id, Decimal("-4.50"), admin.id)
-    assert _balance_matches_ledger(db)
-
-
 def test_every_flow_keeps_balances_reconciled(db, make_user, make_product, client_as, jackpot):
     admin = make_user("Admin", is_admin=True)
     alice = make_user("Alice")
