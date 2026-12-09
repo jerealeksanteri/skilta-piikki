@@ -9,6 +9,7 @@ from app.models.user import User
 from app.money import to_cents
 from app.schemas.user import MeOut, UserBulkCreate, UserCreate, UserOut
 from app.services.audit import diff, record, snapshot
+from app.services.members import has_history
 from app.services.messaging import send_event_message
 
 router = APIRouter()
@@ -34,6 +35,7 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
         is_admin=user.is_admin,
         is_active=user.is_active,
         balance=user.balance,
+        approved_at=user.approved_at,
         created_at=user.created_at,
         fiscal_debt_total=debt_total,
         total_balance=user.balance,
@@ -269,6 +271,18 @@ def deny_user(
         raise HTTPException(status_code=400, detail="Cannot deny an active user")
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot deny yourself")
+    # Deny hard-deletes the row, which only works for a registration that never
+    # became a member: a former member's transactions, debts etc. point at it.
+    if user.approved_at is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This member has been approved before; deactivate or delete them instead",
+        )
+    if has_history(db, user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="This user has history (transactions, debts, spins or rewards) and can't be removed",
+        )
 
     user_name = user.first_name
 

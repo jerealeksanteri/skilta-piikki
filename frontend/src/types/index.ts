@@ -7,6 +7,8 @@ export interface User {
   is_admin: boolean;
   is_active: boolean;
   balance: number;
+  /** When first approved; null for a registration that was never approved. */
+  approved_at: string | null;
   fiscal_debt_total: number;
   total_balance: number;
   created_at: string;
