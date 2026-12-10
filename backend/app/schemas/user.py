@@ -40,3 +40,11 @@ class AdminUserOut(UserOut):
 class MeOut(UserOut):
     fiscal_debt_total: Money = Decimal("0.00")
     total_balance: Money = Decimal("0.00")
+
+
+class DeletionPreviewOut(BaseModel):
+    balance: Money
+    fiscal_debt_to_write_off: Money
+    blockers: list[str]
+
+    model_config = {"from_attributes": True}

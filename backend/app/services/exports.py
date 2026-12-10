@@ -233,6 +233,7 @@ def _fiscal_periods(db: Session, fmt: Format, params: dict) -> CsvTable:
             "Payments €",
             "Debt €",
             "Debt collected €",
+            "Debt written off €",
             "Debt outstanding €",
         ],
     )
@@ -251,6 +252,7 @@ def _fiscal_periods(db: Session, fmt: Format, params: dict) -> CsvTable:
                 table.money(s.total_payment_amount),
                 table.money(s.total_debt),
                 table.money(s.debt_collected),
+                table.money(s.debt_written_off),
                 table.money(s.debt_outstanding),
             ]
         )

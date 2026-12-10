@@ -91,6 +91,7 @@ const ACTION_LABELS: Record<string, string> = {
   'user.promote': 'Made admin',
   'user.demote': 'Removed admin rights',
   'user.deny': 'Denied registration',
+  'user.delete': 'Deleted member',
   'payment.create': 'Logged payment',
   'transaction.approve': 'Approved',
   'transaction.reject': 'Rejected',

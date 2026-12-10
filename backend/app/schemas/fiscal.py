@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic import BaseModel
 
 from app.schemas.common import Money, UtcDatetime
@@ -27,6 +29,7 @@ class FiscalPeriodStats(BaseModel):
     total_payment_amount: Money
     total_debt: Money
     debt_collected: Money
+    debt_written_off: Money = Decimal("0.00")
     debt_outstanding: Money
 
 

@@ -9,9 +9,12 @@ import {
   demoteUser,
   deactivateAllNonAdminUsers,
   denyUser,
+  deleteUser,
+  getDeletionPreview,
 } from '../api/users';
 import type { User } from '../types';
 import { deactivateAllConfirmText, deactivateConfirmText } from '../utils/deactivationWarnings';
+import { deleteConfirmText } from '../utils/memberDeletion';
 import { Badge, BackButton, Button, Card, Divider, EmptyState, Loading, Section, TextField, useToast } from '../ui';
 
 const styles = {
@@ -136,6 +139,22 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleDeleteUser = async (u: User) => {
+    try {
+      const preview = await getDeletionPreview(u.id);
+      if (preview.blockers.length > 0) {
+        showToast(`Can't delete ${u.first_name}: ${preview.blockers.join('; ')}`);
+        return;
+      }
+      if (!confirm(deleteConfirmText(u, preview))) return;
+      await deleteUser(u.id);
+      showToast(`${u.first_name} deleted`);
+      fetchUsers();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Failed');
+    }
+  };
+
   if (!currentUser?.is_admin) {
     return <EmptyState>Admin access required.</EmptyState>;
   }
@@ -252,6 +271,9 @@ Deny
                   {u.is_admin && <Badge>Admin</Badge>}
                   <Button size="xs" variant="secondary" onClick={() => handleToggleActive(u)}>
 Reactivate
+</Button>
+                  <Button size="xs" variant="secondary" tone="destructive" onClick={() => handleDeleteUser(u)}>
+Delete
 </Button>
                 </div>
               </div>

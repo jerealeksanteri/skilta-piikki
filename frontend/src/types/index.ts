@@ -14,6 +14,13 @@ export interface User {
   created_at: string;
 }
 
+/** What deleting a deactivated member would write off, and what blocks it now. */
+export interface DeletionPreview {
+  balance: number;
+  fiscal_debt_to_write_off: number;
+  blockers: string[];
+}
+
 export interface Product {
   id: number;
   name: string;
@@ -62,7 +69,7 @@ export interface FiscalDebt {
   user_id: number;
   user_name: string | null;
   amount: number;
-  status: 'unpaid' | 'payment_pending' | 'paid';
+  status: 'unpaid' | 'payment_pending' | 'paid' | 'written_off';
   paid_at: string | null;
   created_at: string;
   period_started_at: string | null;
@@ -83,6 +90,8 @@ export interface FiscalPeriodStats {
   total_payment_amount: number;
   total_debt: number;
   debt_collected: number;
+  /** Unpaid debts cancelled when their member was deleted. */
+  debt_written_off: number;
   debt_outstanding: number;
 }
 

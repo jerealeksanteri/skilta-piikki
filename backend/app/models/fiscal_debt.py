@@ -13,7 +13,7 @@ class FiscalDebt(Base):
     __tablename__ = "fiscal_debts"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('unpaid', 'payment_pending', 'paid')",
+            "status IN ('unpaid', 'payment_pending', 'paid', 'written_off')",
             name="ck_fiscal_debt_status",
         ),
     )
