@@ -7,7 +7,7 @@ import {
   deactivateUser,
   promoteUser,
   demoteUser,
-  deleteAllNonAdminUsers,
+  deactivateAllNonAdminUsers,
   denyUser,
 } from '../api/users';
 import type { User } from '../types';
@@ -109,10 +109,10 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleDeleteAll = async () => {
-    if (!confirm('Deactivate ALL non-admin users and reset their balances to 0? This cannot be undone.')) return;
+  const handleDeactivateAll = async () => {
+    if (!confirm('Deactivate ALL non-admin users? Their balances are kept.')) return;
     try {
-      const result = await deleteAllNonAdminUsers();
+      const result = await deactivateAllNonAdminUsers();
       showToast(`${result.deactivated} users deactivated`);
       fetchUsers();
     } catch (e) {
@@ -226,7 +226,7 @@ Deny
       )}
 
       <Section>
-        <Button block tone="destructive" onClick={handleDeleteAll}>
+        <Button block tone="destructive" onClick={handleDeactivateAll}>
           Deactivate All Users
         </Button>
       </Section>
