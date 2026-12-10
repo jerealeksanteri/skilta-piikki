@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import text
 
+from app.models.fiscal_debt import FiscalDebt
 from app.models.fiscal_period import FiscalPeriod
 from app.models.reward import Reward
 from app.models.slot_machine_spin import SlotMachineSpin
@@ -66,10 +67,35 @@ def test_fiscal_close_resets_through_adjustments(db, make_user, client_as):
     adjustments = {t.user_id: t for t in db.query(Transaction).filter(Transaction.type == "adjustment")}
     assert adjustments[alice.id].amount == Decimal("6.00")
     assert adjustments[alice.id].note == "Fiscal period closed: 6.00 € moved to your debts"
-    assert adjustments[gone.id].note == "Fiscal period closed: negative balance reset"
+    assert adjustments[gone.id].note == "Fiscal period closed: 2.00 € moved to your debts"
     db.refresh(alice)
     assert alice.balance == Decimal("0.00")
     assert _balance_matches_ledger(db)
+
+
+def test_fiscal_close_keeps_deactivated_members_debt(db, make_user, client_as, monkeypatch):
+    """A deactivated member's tab becomes a debt like anyone else's; only active members are messaged."""
+    sent = []
+    monkeypatch.setattr("app.routers.fiscal.send_bulk_event_message", lambda db, event, pairs: sent.extend(pairs))
+    admin = make_user("Admin", is_admin=True)
+    alice = make_user("Alice")
+    gone = make_user("Gone", is_active=False)
+    for user, amount in ((alice, "-6.00"), (gone, "-2.00")):
+        db.add(Transaction(user_id=user.id, type="purchase", amount=Decimal(amount), status="approved"))
+        user.balance = Decimal(amount)
+    db.add(FiscalPeriod(started_at=datetime(2026, 9, 1)))
+    db.commit()
+
+    r = client_as(admin).post("/api/fiscal-periods/close")
+
+    assert r.json()["debts_created"] == 2
+    debts = {d.user_id: d for d in db.query(FiscalDebt)}
+    assert (debts[gone.id].amount, debts[gone.id].status) == (Decimal("2.00"), "unpaid")
+    assert [user.id for user, _ in sent] == [alice.id]
+
+    client_as(admin).put(f"/api/users/{gone.id}/activate")
+    debts_after = client_as(gone).get("/api/my/debts").json()
+    assert [d["amount"] for d in debts_after] == [2.0]
 
 
 def test_reset_all_uses_adjustments(db, make_user, client_as):
