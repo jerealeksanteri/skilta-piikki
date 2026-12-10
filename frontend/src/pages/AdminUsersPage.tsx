@@ -86,7 +86,7 @@ export default function AdminUsersPage() {
         showToast(`${u.first_name} deactivated`);
       } else {
         await activateUser(u.id);
-        showToast(`${u.first_name} approved`);
+        showToast(`${u.first_name} ${u.approved_at ? 'reactivated' : 'approved'}`);
       }
       fetchUsers();
     } catch (e) {
@@ -140,7 +140,10 @@ export default function AdminUsersPage() {
   }
 
   const activeUsers = users.filter((u) => u.is_active);
-  const inactiveUsers = users.filter((u) => !u.is_active);
+  // Never approved: a new registration. Approved before: a deactivated member,
+  // whose history must be kept (Deny would hard-delete the row).
+  const pendingUsers = users.filter((u) => !u.is_active && !u.approved_at);
+  const deactivatedUsers = users.filter((u) => !u.is_active && u.approved_at);
 
   return (
     <div>
@@ -197,10 +200,10 @@ Deactivate
         </Card>
       </Section>
 
-      {inactiveUsers.length > 0 && (
-        <Section title={`Pending approval (${inactiveUsers.length})`}>
+      {pendingUsers.length > 0 && (
+        <Section title={`Pending approval (${pendingUsers.length})`}>
           <Card>
-            {inactiveUsers.map((u, i) => (
+            {pendingUsers.map((u, i) => (
               <div key={u.id}>
                 {i > 0 && <Divider />}
                 <div style={styles.row}>
@@ -217,6 +220,33 @@ Approve
 </Button>
                   <Button size="xs" variant="secondary" tone="destructive" onClick={() => handleDenyUser(u)}>
 Deny
+</Button>
+                </div>
+              </div>
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      {deactivatedUsers.length > 0 && (
+        <Section title={`Deactivated (${deactivatedUsers.length})`}>
+          <Card>
+            {deactivatedUsers.map((u, i) => (
+              <div key={u.id}>
+                {i > 0 && <Divider />}
+                <div style={styles.row}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={styles.name}>
+                      {u.first_name}
+                      {u.username ? ` (@${u.username})` : ''}
+                    </div>
+                    <div style={styles.meta}>
+                      ID: {u.telegram_id} · Balance: {u.balance.toFixed(2)} €
+                    </div>
+                  </div>
+                  {u.is_admin && <Badge>Admin</Badge>}
+                  <Button size="xs" variant="secondary" onClick={() => handleToggleActive(u)}>
+Reactivate
 </Button>
                 </div>
               </div>

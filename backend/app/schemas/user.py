@@ -25,6 +25,7 @@ class UserOut(BaseModel):
     is_admin: bool
     is_active: bool
     balance: Money
+    approved_at: UtcDatetime | None = None
     created_at: UtcDatetime
 
     model_config = {"from_attributes": True}

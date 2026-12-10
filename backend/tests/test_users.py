@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from app.models.audit_log import AuditLog
 from app.models.transaction import Transaction
+from app.models.user import User
 from app.services import ledger
 
 
@@ -41,3 +42,59 @@ def test_deactivate_all_keeps_balances(db, make_user, client_as, monkeypatch):
 def test_deactivate_all_is_admin_only(make_user, client_as):
     alice = make_user("Alice")
     assert client_as(alice).put("/api/users/deactivate-all").status_code == 403
+
+
+def test_approved_at_marks_first_approval_only(db, make_user, client_as):
+    admin = make_user("Admin", is_admin=True)
+    member = make_user("Member")
+    pending = make_user("Pending", is_active=False)
+    assert member.approved_at is not None
+    assert pending.approved_at is None
+
+    client = client_as(admin)
+    assert client.put(f"/api/users/{pending.id}/activate").json()["approved_at"] is not None
+    first = member.approved_at
+    client.put(f"/api/users/{member.id}/deactivate")
+    client.put(f"/api/users/{member.id}/activate")
+    db.refresh(member)
+    assert member.approved_at == first
+
+    listed = {u["id"]: u["approved_at"] for u in client.get("/api/users").json()}
+    assert all(listed.values())
+
+
+def test_deny_removes_a_pending_registration(db, make_user, client_as):
+    admin = make_user("Admin", is_admin=True)
+    pending = make_user("Pending", is_active=False)
+
+    r = client_as(admin).delete(f"/api/users/{pending.id}/deny")
+
+    assert r.status_code == 200, r.text
+    assert db.get(User, pending.id) is None
+
+
+def test_deny_refuses_a_deactivated_member(db, make_user, client_as):
+    admin = make_user("Admin", is_admin=True)
+    member = make_user("Member")
+    _set_balance(db, member, "-3.00")
+    client = client_as(admin)
+    client.put(f"/api/users/{member.id}/deactivate")
+
+    r = client.delete(f"/api/users/{member.id}/deny")
+
+    assert r.status_code == 409
+    assert "approved before" in r.json()["detail"]
+    db.expire_all()
+    assert db.get(User, member.id) is not None
+    assert db.query(Transaction).filter(Transaction.user_id == member.id).count() == 1
+
+
+def test_deny_refuses_a_user_with_history_even_if_never_approved(db, make_user, client_as):
+    admin = make_user("Admin", is_admin=True)
+    odd = make_user("Odd", is_active=False)
+    _set_balance(db, odd, "-1.00")
+
+    r = client_as(admin).delete(f"/api/users/{odd.id}/deny")
+
+    assert r.status_code == 409
+    assert "history" in r.json()["detail"]
