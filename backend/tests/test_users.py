@@ -1,6 +1,9 @@
+from datetime import datetime
 from decimal import Decimal
 
 from app.models.audit_log import AuditLog
+from app.models.fiscal_debt import FiscalDebt
+from app.models.fiscal_period import FiscalPeriod
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.services import ledger
@@ -98,3 +101,24 @@ def test_deny_refuses_a_user_with_history_even_if_never_approved(db, make_user, 
 
     assert r.status_code == 409
     assert "history" in r.json()["detail"]
+
+
+def test_admin_list_includes_open_fiscal_debt_total(db, make_user, client_as):
+    admin = make_user("Admin", is_admin=True)
+    alice = make_user("Alice")
+    bob = make_user("Bob")
+    period = FiscalPeriod(started_at=datetime(2026, 9, 1))
+    db.add(period)
+    db.flush()
+    for user, amount, status in (
+        (alice, "10.00", "unpaid"),
+        (alice, "5.50", "payment_pending"),
+        (alice, "99.00", "paid"),
+        (bob, "3.00", "paid"),
+    ):
+        db.add(FiscalDebt(fiscal_period_id=period.id, user_id=user.id, amount=Decimal(amount), status=status))
+    db.commit()
+
+    listed = {u["id"]: u["fiscal_debt_total"] for u in client_as(admin).get("/api/users").json()}
+
+    assert listed == {admin.id: 0.0, alice.id: 15.5, bob.id: 0.0}

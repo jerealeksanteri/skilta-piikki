@@ -11,6 +11,7 @@ import {
   denyUser,
 } from '../api/users';
 import type { User } from '../types';
+import { deactivateAllConfirmText, deactivateConfirmText } from '../utils/deactivationWarnings';
 import { Badge, BackButton, Button, Card, Divider, EmptyState, Loading, Section, TextField, useToast } from '../ui';
 
 const styles = {
@@ -80,6 +81,10 @@ export default function AdminUsersPage() {
   };
 
   const handleToggleActive = async (u: User) => {
+    if (u.is_active) {
+      const warning = deactivateConfirmText(u);
+      if (warning && !confirm(warning)) return;
+    }
     try {
       if (u.is_active) {
         await deactivateUser(u.id);
@@ -110,7 +115,7 @@ export default function AdminUsersPage() {
   };
 
   const handleDeactivateAll = async () => {
-    if (!confirm('Deactivate ALL non-admin users? Their balances are kept.')) return;
+    if (!confirm(deactivateAllConfirmText(users))) return;
     try {
       const result = await deactivateAllNonAdminUsers();
       showToast(`${result.deactivated} users deactivated`);

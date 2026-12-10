@@ -7,12 +7,15 @@ from app.database import get_db
 from app.models.fiscal_debt import FiscalDebt
 from app.models.user import User
 from app.money import to_cents
-from app.schemas.user import MeOut, UserBulkCreate, UserCreate, UserOut
+from app.schemas.user import AdminUserOut, MeOut, UserBulkCreate, UserCreate, UserOut
 from app.services.audit import diff, record, snapshot
 from app.services.members import has_history
 from app.services.messaging import send_event_message
 
 router = APIRouter()
+
+# Fiscal debts that are still owed.
+OPEN_DEBT_STATUSES = ("unpaid", "payment_pending")
 
 
 @router.get("/me", response_model=MeOut)
@@ -21,7 +24,7 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
         db.query(func.coalesce(func.sum(FiscalDebt.amount), 0))
         .filter(
             FiscalDebt.user_id == user.id,
-            FiscalDebt.status.in_(["unpaid", "payment_pending"]),
+            FiscalDebt.status.in_(OPEN_DEBT_STATUSES),
         )
         .scalar()
     )
@@ -42,12 +45,21 @@ def get_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)
     )
 
 
-@router.get("/users", response_model=list[UserOut])
+@router.get("/users", response_model=list[AdminUserOut])
 def list_users(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    return db.query(User).order_by(User.first_name).all()
+    open_debts = dict(
+        db.query(FiscalDebt.user_id, func.sum(FiscalDebt.amount))
+        .filter(FiscalDebt.status.in_(OPEN_DEBT_STATUSES))
+        .group_by(FiscalDebt.user_id)
+        .all()
+    )
+    return [
+        AdminUserOut.model_validate(user).model_copy(update={"fiscal_debt_total": to_cents(open_debts.get(user.id, 0))})
+        for user in db.query(User).order_by(User.first_name).all()
+    ]
 
 
 @router.get("/leaderboard", response_model=list[UserOut])
