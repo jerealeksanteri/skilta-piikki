@@ -6,6 +6,7 @@ reports, fiscal periods, exports and the ledger stay correct. What is still
 owed is written off (and credit forfeited) through the ledger first.
 """
 
+import json
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -101,25 +102,37 @@ def deletion_preview(db: Session, user: User, admin: User) -> DeletionPreview:
     )
 
 
-def _scrub_audit_log(db: Session, user: User, old_name: str, label: str) -> None:
-    """Replace the member's name in past audit entries; the entries themselves stay."""
+# Fields of the member's own audit entries (e.g. user.create) that identify the person.
+_IDENTITY_FIELDS = ("telegram_id", "first_name", "last_name", "username")
+_REMOVED = "[removed]"
+
+
+def _scrub_audit_log(db: Session, user: User, label: str) -> None:
+    """Remove the member's identity from past audit entries; the entries themselves stay."""
     db.query(AuditLog).filter(AuditLog.actor_id == user.id).update(
         {AuditLog.actor_name: label}, synchronize_session=False
     )
-    db.query(AuditLog).filter(AuditLog.target_type == "users", AuditLog.target_id == user.id).update(
-        {AuditLog.target_label: label}, synchronize_session=False
-    )
-    # Transactions and debts are labelled "Payment 5.00 € · Name" / "Debt 5.00 € · Name".
+
+    for entry in db.query(AuditLog).filter(AuditLog.target_type == "users", AuditLog.target_id == user.id):
+        entry.target_label = label
+        if entry.changes:
+            changes = json.loads(entry.changes)
+            for name in _IDENTITY_FIELDS:
+                if name in changes:
+                    changes[name] = {"from": _REMOVED, "to": _REMOVED}
+            entry.changes = json.dumps(changes)
+
+    # Transactions and debts are labelled "Payment 5.00 € · Name" / "Debt 5.00 € · Name", with
+    # the name the member had then (it follows their Telegram profile), so the whole suffix goes.
     for model in (Transaction, FiscalDebt):
         ids = select(model.id).where(model.user_id == user.id)
-        db.query(AuditLog).filter(
+        entries = db.query(AuditLog).filter(
             AuditLog.target_type == model.__tablename__,
             AuditLog.target_id.in_(ids),
-            AuditLog.target_label.is_not(None),
-        ).update(
-            {AuditLog.target_label: func.replace(AuditLog.target_label, f"· {old_name}", f"· {label}")},
-            synchronize_session=False,
+            AuditLog.target_label.contains("· "),
         )
+        for entry in entries:
+            entry.target_label = f"{entry.target_label.rsplit('· ', 1)[0]}· {label}"
 
 
 def delete_member(db: Session, user: User, admin: User, preview: DeletionPreview) -> None:
@@ -140,7 +153,7 @@ def delete_member(db: Session, user: User, admin: User, preview: DeletionPreview
         )
         notes.append(f"{preview.fiscal_debt_to_write_off} € fiscal debts written off")
 
-    _scrub_audit_log(db, user, user.first_name, label)
+    _scrub_audit_log(db, user, label)
 
     user.first_name = label
     user.last_name = None

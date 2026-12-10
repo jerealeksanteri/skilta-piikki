@@ -15,7 +15,7 @@ def send_event_message(db: Session, event_type: str, user: User, variables: dict
         .filter(MessageTemplate.event_type == event_type, MessageTemplate.is_active == True)  # noqa: E712
         .first()
     )
-    if not template:
+    if not template or user.deleted_at is not None:  # a deleted member's telegram_id isn't real
         return False
 
     try:
@@ -38,6 +38,8 @@ def send_bulk_event_message(db: Session, event_type: str, users_and_vars: list[t
 
     sent = 0
     for user, variables in users_and_vars:
+        if user.deleted_at is not None:
+            continue
         try:
             text = template.template.format(**variables)
         except (KeyError, IndexError):

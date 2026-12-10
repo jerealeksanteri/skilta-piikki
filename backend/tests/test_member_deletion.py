@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -6,10 +7,12 @@ import pytest
 from app.models.audit_log import AuditLog
 from app.models.fiscal_debt import FiscalDebt
 from app.models.fiscal_period import FiscalPeriod
+from app.models.message_template import MessageTemplate
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.services import decisions, ledger
 from app.services.fiscal_stats import period_stats
+from app.services.messaging import send_bulk_event_message, send_event_message
 
 
 @pytest.fixture
@@ -221,3 +224,53 @@ def test_written_off_debt_cannot_be_marked_paid(db, make_user, client_as, admin,
     assert r.status_code == 400
     db.refresh(debt)
     assert debt.status == "written_off"
+
+
+def test_scrub_covers_old_names_and_create_snapshot(db, make_user, client_as, admin):
+    """Labels keep the name from when they were written; Telegram renames don't update them."""
+    client = client_as(admin)
+    r = client.post("/api/users", json={"telegram_id": 4242, "first_name": "Matti", "username": "matti_tg"})
+    member = db.get(User, r.json()["id"])
+    tx = Transaction(user_id=member.id, type="payment", amount=Decimal("5.00"), status="approved")
+    db.add(tx)
+    db.flush()
+    db.add(
+        AuditLog(
+            actor_id=admin.id,
+            actor_name="Admin",
+            action="transaction.approve",
+            target_type="transactions",
+            target_id=tx.id,
+            target_label="Payment 5.00 € · Matti V",
+        )
+    )
+    member.first_name = "Matti Renamed"
+    db.commit()
+    client.put(f"/api/users/{member.id}/deactivate")
+
+    assert client.delete(f"/api/users/{member.id}").status_code == 200
+
+    label = f"Deleted member #{member.id}"
+    entries = db.query(AuditLog).all()
+    blob = " ".join(f"{e.actor_name} {e.target_label} {e.changes} {e.note}" for e in entries)
+    assert "Matti" not in blob and "matti_tg" not in blob and "4242" not in blob
+    assert db.query(AuditLog).filter(AuditLog.target_label == f"Payment 5.00 € · {label}").count() == 1
+    created = db.query(AuditLog).filter(AuditLog.action == "user.create").one()
+    changes = json.loads(created.changes)
+    assert set(changes) == {"telegram_id", "first_name", "username"}
+    assert all(v == {"from": "[removed]", "to": "[removed]"} for v in changes.values())
+
+
+def test_no_messages_to_deleted_members(db, make_user, client_as, admin, monkeypatch):
+    sent = []
+    monkeypatch.setattr("app.services.messaging.send_message", lambda chat_id, text: sent.append(chat_id) or True)
+    client = client_as(admin)
+    member = _former_member(db, make_user, client)
+    client.delete(f"/api/users/{member.id}")
+    db.refresh(member)
+    db.add(MessageTemplate(event_type="payment_approved", template="Hi {user}", is_active=True))
+    db.commit()
+
+    assert send_event_message(db, "payment_approved", member, {"user": member.first_name}) is False
+    assert send_bulk_event_message(db, "payment_approved", [(member, {"user": member.first_name})]) == 0
+    assert sent == []
