@@ -7,15 +7,26 @@ from app.database import get_db
 from app.models.fiscal_debt import FiscalDebt
 from app.models.user import User
 from app.money import to_cents
-from app.schemas.user import AdminUserOut, MeOut, UserBulkCreate, UserCreate, UserOut
+from app.schemas.user import AdminUserOut, DeletionPreviewOut, MeOut, UserBulkCreate, UserCreate, UserOut
 from app.services.audit import diff, record, snapshot
-from app.services.members import has_history
+from app.services.members import delete_member, deleted_label, deletion_preview, has_history
 from app.services.messaging import send_event_message
 
 router = APIRouter()
 
 # Fiscal debts that are still owed.
 OPEN_DEBT_STATUSES = ("unpaid", "payment_pending")
+
+
+def _get_user(db: Session, user_id: int, *, lock: bool = False) -> User:
+    """A user the admin can act on; deleted (anonymized) members count as gone."""
+    query = db.query(User).filter(User.id == user_id, User.deleted_at.is_(None))
+    if lock:
+        query = query.with_for_update()
+    user = query.first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
 
 
 @router.get("/me", response_model=MeOut)
@@ -58,7 +69,7 @@ def list_users(
     )
     return [
         AdminUserOut.model_validate(user).model_copy(update={"fiscal_debt_total": to_cents(open_debts.get(user.id, 0))})
-        for user in db.query(User).order_by(User.first_name).all()
+        for user in db.query(User).filter(User.deleted_at.is_(None)).order_by(User.first_name).all()
     ]
 
 
@@ -164,9 +175,7 @@ def activate_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_user(db, user_id)
     record(
         db,
         admin,
@@ -190,9 +199,7 @@ def deactivate_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_user(db, user_id)
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot deactivate yourself")
     record(
@@ -218,9 +225,7 @@ def promote_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_user(db, user_id)
     record(
         db,
         admin,
@@ -244,9 +249,7 @@ def demote_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_user(db, user_id)
     if user.id == admin.id:
         raise HTTPException(status_code=400, detail="Cannot demote yourself")
     # Ensure at least one admin remains
@@ -276,9 +279,7 @@ def deny_user(
     admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    user = db.query(User).filter(User.id == user_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+    user = _get_user(db, user_id)
     if user.is_active:
         raise HTTPException(status_code=400, detail="Cannot deny an active user")
     if user.id == admin.id:
@@ -304,3 +305,29 @@ def deny_user(
     db.commit()
 
     return {"message": f"User {user_name} has been denied and removed"}
+
+
+@router.get("/users/{user_id}/deletion-preview", response_model=DeletionPreviewOut)
+def get_deletion_preview(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """What deleting this member would write off, and anything that stops it."""
+    return deletion_preview(db, _get_user(db, user_id), admin)
+
+
+@router.delete("/users/{user_id}")
+def delete_user(
+    user_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    """Delete a deactivated member by anonymizing them (see services/members.py)."""
+    user = _get_user(db, user_id, lock=True)
+    preview = deletion_preview(db, user, admin)
+    if preview.blockers:
+        raise HTTPException(status_code=409, detail="; ".join(preview.blockers))
+    delete_member(db, user, admin, preview)
+    db.commit()
+    return {"message": f"Member deleted; their history is kept as {deleted_label(user_id)}"}

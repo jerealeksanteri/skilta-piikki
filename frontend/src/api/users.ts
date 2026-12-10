@@ -1,5 +1,5 @@
 import { apiRequest } from './client';
-import type { User } from '../types';
+import type { DeletionPreview, User } from '../types';
 
 export function getMe(): Promise<User> {
   return apiRequest<User>('/me');
@@ -47,4 +47,13 @@ export function deactivateAllNonAdminUsers(): Promise<{ deactivated: number }> {
 
 export function denyUser(userId: number): Promise<{ message: string }> {
   return apiRequest<{ message: string }>(`/users/${userId}/deny`, { method: 'DELETE' });
+}
+
+export function getDeletionPreview(userId: number): Promise<DeletionPreview> {
+  return apiRequest<DeletionPreview>(`/users/${userId}/deletion-preview`);
+}
+
+/** Delete a deactivated member: anonymizes them; their history is kept. */
+export function deleteUser(userId: number): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(`/users/${userId}`, { method: 'DELETE' });
 }

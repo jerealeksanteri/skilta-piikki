@@ -278,6 +278,8 @@ def mark_debt_paid(
         raise HTTPException(status_code=404, detail="Debt not found")
     if debt.status == "paid":
         raise HTTPException(status_code=400, detail="Debt is already paid")
+    if debt.status == "written_off":
+        raise HTTPException(status_code=400, detail="Debt was written off when its member was deleted")
 
     record(
         db,

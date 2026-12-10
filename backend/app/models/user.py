@@ -25,6 +25,9 @@ class User(Base):
     # When the member was first approved. NULL = a pending registration that was
     # never approved; set = a member (active now, or deactivated later).
     approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # When an admin deleted the member. The row is kept, anonymized, so their
+    # transactions and debts still add up; deleted users are hidden from lists.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     added_by_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(

@@ -60,6 +60,12 @@ def period_stats(db: Session, period: FiscalPeriod) -> FiscalPeriodStats:
         .filter(FiscalDebt.fiscal_period_id == period_id, FiscalDebt.status == "paid")
         .scalar()
     )
+    # Cancelled when the member was deleted: neither collected nor still owed.
+    debt_written_off = (
+        db.query(func.coalesce(func.sum(FiscalDebt.amount), 0))
+        .filter(FiscalDebt.fiscal_period_id == period_id, FiscalDebt.status == "written_off")
+        .scalar()
+    )
 
     profit = Profit()
     profit.add(*purchase_stats[2:])
@@ -78,5 +84,6 @@ def period_stats(db: Session, period: FiscalPeriod) -> FiscalPeriodStats:
         total_payment_amount=to_cents(payment_stats[1] or 0),
         total_debt=to_cents(total_debt or 0),
         debt_collected=to_cents(debt_collected or 0),
-        debt_outstanding=to_cents(total_debt or 0) - to_cents(debt_collected or 0),
+        debt_written_off=to_cents(debt_written_off or 0),
+        debt_outstanding=to_cents(total_debt or 0) - to_cents(debt_collected or 0) - to_cents(debt_written_off or 0),
     )

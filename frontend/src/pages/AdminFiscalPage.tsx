@@ -303,6 +303,14 @@ export default function AdminFiscalPage() {
                             {periodStats.debt_collected.toFixed(2)} €
                           </span>
                         </div>
+                        {periodStats.debt_written_off > 0 && (
+                          <div style={styles.statRow}>
+                            <span style={styles.statLabel}>Written off</span>
+                            <span style={{ ...styles.statValue, color: 'var(--hint)' }}>
+                              {periodStats.debt_written_off.toFixed(2)} €
+                            </span>
+                          </div>
+                        )}
                         <div style={styles.statRow}>
                           <span style={styles.statLabel}>Outstanding</span>
                           <span style={{ ...styles.statValue, color: 'var(--warning)' }}>
@@ -326,13 +334,20 @@ export default function AdminFiscalPage() {
                                     ? `Paid ${periodDate(debt.paid_at)}`
                                     : debt.status === 'payment_pending'
                                       ? 'Payment pending'
-                                      : 'Unpaid'}
+                                      : debt.status === 'written_off'
+                                        ? 'Written off (member deleted)'
+                                        : 'Unpaid'}
                                 </div>
                               </div>
                               <span
                                 style={{
                                   ...styles.amount,
-                                  color: debt.status === 'paid' ? 'var(--positive)' : 'var(--destructive)',
+                                  color:
+                                    debt.status === 'paid'
+                                      ? 'var(--positive)'
+                                      : debt.status === 'written_off'
+                                        ? 'var(--hint)'
+                                        : 'var(--destructive)',
                                 }}
                               >
                                 {debt.amount.toFixed(2)} €
