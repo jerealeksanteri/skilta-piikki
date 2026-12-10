@@ -64,45 +64,30 @@ def close_fiscal_period(
     now = datetime.now(UTC)
     current.ended_at = now
 
-    # Create debts for users with negative balance
-    debtors = (
-        db.query(User)
-        .filter(User.is_active == True, User.balance < 0)  # noqa: E712
-        .all()
-    )
+    # Every negative balance becomes a debt, deactivated members' included: they
+    # still owe it, and it must be there if they are approved again. The balance
+    # is reset to 0 with an adjustment in the ledger (positive ones carry over).
+    # Only active members are messaged.
+    debtors = db.query(User).filter(User.balance < 0).all()
     debts_created = 0
     debt_total = ZERO
     users_and_vars: list[tuple[User, dict]] = []
     for user in debtors:
+        moved = -user.balance
         debt = FiscalDebt(
             fiscal_period_id=current.id,
             user_id=user.id,
-            amount=abs(user.balance),
+            amount=moved,
             status="unpaid",
         )
         db.add(debt)
         debts_created += 1
-        debt_total += debt.amount
-        users_and_vars.append(
-            (
-                user,
-                {
-                    "user": user.first_name,
-                    "amount": f"{abs(user.balance):.2f}",
-                },
-            )
+        debt_total += moved
+        record_adjustment(
+            db, user, moved, f"Fiscal period closed: {moved} € moved to your debts", created_by_id=admin.id
         )
-
-    # Reset negative balances to 0 (positive ones carry over). Each reset is an
-    # adjustment in the ledger; active members' amounts now live on as debts.
-    for user in db.query(User).filter(User.balance < 0).all():
-        moved = -user.balance
-        note = (
-            f"Fiscal period closed: {moved} € moved to your debts"
-            if user.is_active
-            else "Fiscal period closed: negative balance reset"
-        )
-        record_adjustment(db, user, moved, note, created_by_id=admin.id)
+        if user.is_active:
+            users_and_vars.append((user, {"user": user.first_name, "amount": f"{moved:.2f}"}))
 
     # Create new fiscal period
     new_period = FiscalPeriod(started_at=now)
