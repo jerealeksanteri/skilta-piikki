@@ -18,6 +18,11 @@ const styles = {
     color: 'var(--hint)',
     marginBottom: '8px',
   },
+  problem: {
+    fontSize: '12px',
+    color: 'var(--destructive)',
+    marginBottom: '8px',
+  },
   textarea: {
     width: '100%',
     minHeight: '60px',
@@ -58,19 +63,6 @@ const EVENT_LABELS: Record<string, string> = {
   debt_payment_approved: 'Debt Payment Approved',
   debt_payment_rejected: 'Debt Payment Rejected',
   reward_granted: 'Reward Granted',
-};
-
-const EVENT_VARIABLES: Record<string, string> = {
-  fiscal_period_closed: '{user}, {amount}',
-  user_approved: '{user}',
-  payment_approved: '{user}, {amount}',
-  payment_rejected: '{user}, {amount}',
-  user_deactivated: '{user}',
-  user_promoted: '{user}',
-  user_demoted: '{user}',
-  debt_payment_approved: '{user}, {amount}',
-  debt_payment_rejected: '{user}, {amount}',
-  reward_granted: '{user}, {reward_name}, {amount}',
 };
 
 export default function AdminMessagesPage() {
@@ -134,8 +126,13 @@ export default function AdminMessagesPage() {
                     {EVENT_LABELS[tpl.event_type] || tpl.event_type}
                   </div>
                   <div style={styles.variables}>
-                    Variables: {EVENT_VARIABLES[tpl.event_type] || 'none'}
+                    Variables: {tpl.variables.length ? tpl.variables.map((v) => `{${v}}`).join(', ') : 'none'}
                   </div>
+                  {tpl.problem && (
+                    <div style={styles.problem}>
+                      Not being sent: {tpl.problem}
+                    </div>
+                  )}
                   <textarea
                     style={styles.textarea}
                     value={edit?.template ?? tpl.template}
