@@ -40,7 +40,7 @@ Because `DEV_MODE` makes every send "succeed", newsletters sent in dev report ev
 | `user_deactivated` | `PUT /users/{id}/deactivate` (not "Deactivate All", which messages nobody) | the member | `{user}` |
 | `user_promoted` | `PUT /users/{id}/promote` | the member | `{user}` |
 | `user_demoted` | `PUT /users/{id}/demote` | the member | `{user}` |
-| `payment_approved` | an admin approves a `payment` transaction, **after the undo window closes** | the member | `{user}`, `{amount}` |
+| `payment_approved` | an admin approves a `payment` transaction, **after the undo window (plus 5 s grace) closes** | the member | `{user}`, `{amount}` |
 | `payment_rejected` | an admin rejects a `payment` transaction, after the undo window | the member | `{user}`, `{amount}` |
 | `debt_payment_approved` | an admin approves a fiscal debt payment, or marks a debt paid directly | the member | `{user}`, `{amount}` |
 | `debt_payment_rejected` | an admin rejects a fiscal debt payment | the member | `{user}`, `{amount}` |
