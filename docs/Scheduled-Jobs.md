@@ -56,7 +56,7 @@ Calls `ledger.run_check()`, which compares every user's `balance` with the sum o
 
 ### `send_decision_notices` (every 10 s)
 
-When an admin approves or rejects a payment, the member's Telegram message is held until the undo window (`UNDO_WINDOW_SECONDS`, default 60 s) closes, so an undone decision is never announced. This job calls `decisions.send_due_notices()`, which repeatedly picks the oldest transaction with `notice_pending = true` and `decided_until <= now` (`FOR UPDATE SKIP LOCKED`), clears the flag and commits, and only then sends the message. Claiming before sending means a crash can lose a message but never send it twice. The first run after a restart sends anything that was held when the process stopped. See [Messaging-and-Newsletters](Messaging-and-Newsletters.md#event-messages).
+When an admin approves or rejects a payment, the member's Telegram message is held until the undo window (`UNDO_WINDOW_SECONDS`, default 60 s) and its 5-second grace period have passed, so an undone decision is never announced. This job calls `decisions.send_due_notices()`, which repeatedly picks the oldest transaction with `notice_pending = true` and `decided_until < now - GRACE` (`FOR UPDATE SKIP LOCKED`), clears the flag and commits, and only then sends the message. Claiming before sending means a crash can lose a message but never send it twice. The first run after a restart sends anything that was held when the process stopped. See [Messaging-and-Newsletters](Messaging-and-Newsletters.md#event-messages).
 
 ## Running more than one backend process
 

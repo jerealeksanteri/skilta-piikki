@@ -2,8 +2,9 @@
 
 A decision takes effect at once (status, balance, audit log), but for
 UNDO_WINDOW_SECONDS the admins can undo it from the "Just decided" list,
-which puts the item back in Pending. The user's Telegram message about the
-decision is held until the window closes, so an undone approval is never
+which puts the item back in Pending (plus a few seconds' GRACE for a tap
+that lands just as the window closes). The user's Telegram message about the
+decision is held until both have passed, so an undone approval is never
 announced; send_due_notices() sends the held messages, also any left over
 from before a restart. An admin can also finish a decision early, which
 closes its window and sends the message straight away.
@@ -168,12 +169,16 @@ def send_notice(db: Session, tx_id: int) -> bool:
 
 
 def send_due_notices(db: Session) -> int:
-    """Send the held decision messages whose undo window has closed. Returns how many went out."""
+    """Send the held decision messages that can no longer be undone. Returns how many went out.
+
+    An undo is accepted until decided_until + GRACE, so a message waits until
+    after that too; otherwise it could announce a decision that is then undone.
+    """
     sent = 0
     while True:
         tx = (
             db.query(Transaction)
-            .filter(Transaction.notice_pending.is_(True), Transaction.decided_until <= now())
+            .filter(Transaction.notice_pending.is_(True), Transaction.decided_until < now() - GRACE)
             .order_by(Transaction.decided_until)
             .with_for_update(skip_locked=True)
             .first()
