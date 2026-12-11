@@ -1,0 +1,67 @@
+name: Wiki
+
+# Publishes docs/ to the repo's GitHub wiki on every push to main that
+# changes it (or by hand from the Actions tab). docs/ is the source of truth:
+# edits made in the wiki's web editor are overwritten by the next publish.
+# Third-party actions are pinned to commit SHAs (tag in the comment).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/scripts/build_wiki.py'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+# Pushing to the wiki repo uses the workflow's own token.
+permissions:
+  contents: write
+
+# Publishes run one at a time, in push order.
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish docs/ to the wiki
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # GitHub only creates the wiki repo once its first page has been saved
+      # in the web UI, so a fresh repo fails here until then.
+      - name: Clone the wiki
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error::Could not clone the wiki. Make sure the wiki is enabled and create its first page once in the web UI (any content), then re-run this workflow."
+            exit 1
+          fi
+
+      - name: Build the pages
+        run: |
+          python3 .github/scripts/build_wiki.py \
+            --out "$RUNNER_TEMP/wiki" \
+            --repo "${{ github.repository }}" \
+            --sha "${{ github.sha }}"
+
+      - name: Push to the wiki
+        working-directory: ${{ runner.temp }}/wiki
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "Sync docs/ from ${SHA::7}"
+          git push -q origin HEAD
+          git diff --stat HEAD~1 HEAD >> "$GITHUB_STEP_SUMMARY" || true

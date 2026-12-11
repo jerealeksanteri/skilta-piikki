@@ -73,6 +73,18 @@ jobs:
       - name: Build
         run: npm run build
 
+  docs:
+    name: Docs (wiki links)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs/ is published to the wiki on merge; catch broken links here.
+      - name: Check links
+        run: python3 .github/scripts/build_wiki.py --check
+
   trivy:
     name: Trivy (dependencies, secrets, images)
     runs-on: ubuntu-latest
