@@ -1,5 +1,7 @@
 # SkiltaPiikki
 
+[![Read the docs on the wiki](https://img.shields.io/badge/Docs-Read%20the%20wiki-2678b6?style=for-the-badge&logo=github&logoColor=white)](https://github.com/jerealeksanteri/skilta-piikki/wiki)
+
 A Telegram Mini App for managing beverage tabs in a student organization. Members log drinks from a shared fridge, track their balance, and request payments. Admins approve transactions, manage users, and handle fiscal periods.
 
 **Documentation:** the [wiki](https://github.com/jerealeksanteri/skilta-piikki/wiki) covers the architecture, data model, API, features, frontend, testing, CI/CD and deployment in depth. It is built from [`docs/`](docs/Home.md) and republished on every push to `main`.
