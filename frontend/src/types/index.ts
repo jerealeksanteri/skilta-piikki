@@ -100,6 +100,10 @@ export interface MessageTemplate {
   event_type: string;
   template: string;
   is_active: boolean;
+  /** Placeholders this event's template may use, e.g. ["user", "amount"]. */
+  variables: string[];
+  /** Why the stored template can't be sent, or null. */
+  problem: string | null;
 }
 
 export interface Reward {
