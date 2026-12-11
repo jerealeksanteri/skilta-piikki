@@ -105,7 +105,7 @@ Routers protect their endpoints with one of three FastAPI dependencies, each bui
 | `require_active_user` | `user.is_active` must be true | `403 "Your account is pending approval."` |
 | `require_admin` | `require_active_user`, plus `user.is_admin` must be true | `403 "Admin access required"` |
 
-Only three endpoints use plain `get_current_user`, so pending and deactivated users can call them: `GET /api/me`, `GET /api/leaderboard` and `GET /api/products`. Everything else needs at least `require_active_user`. The export download (`GET /api/exports/{token}`) uses none of them. The [API Reference](API-Reference.md) lists the access level of every endpoint.
+Only `GET /api/me` uses plain `get_current_user`: pending and deactivated users need it to learn their own status, and it returns nothing about anyone else. Everything else needs at least `require_active_user`, so nobody sees other members, balances or products before an admin approves them. The export download (`GET /api/exports/{token}`) uses none of them. The [API Reference](API-Reference.md) lists the access level of every endpoint.
 
 A deactivated admin keeps `is_admin = true` but fails `require_active_user`, so they lose admin access too.
 
@@ -190,7 +190,7 @@ Admins can't deactivate or deny themselves either, and a member has to be demote
 | Messaging | Receive Telegram notifications | Edit message templates, send newsletters |
 | Oversight | none | Purchase reports, CSV exports, ledger check, audit log |
 
-A pending registration can only call `GET /api/me`, `GET /api/leaderboard` and `GET /api/products`. The UI shows them only the "Access Pending" screen. A deactivated member can call the same three endpoints and sees the same screen, which says their account is waiting for approval.
+A pending registration can only call `GET /api/me`. The UI shows them only the "Access Pending" screen. A deactivated member can call the same endpoint and sees the same screen, which says their account is waiting for approval.
 
 ## `DEV_MODE`
 
