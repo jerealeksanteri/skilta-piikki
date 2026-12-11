@@ -2,13 +2,15 @@
 
 A Telegram Mini App for managing beverage tabs in a student organization. Members log drinks from a shared fridge, track their balance, and request payments. Admins approve transactions, manage users, and handle fiscal periods.
 
+**Documentation:** the [wiki](https://github.com/jerealeksanteri/skilta-piikki/wiki) covers the architecture, data model, API, features, frontend, testing, CI/CD and deployment in depth. It is built from [`docs/`](docs/Home.md) and republished on every push to `main`.
+
 ## Features
 
 - **Self-registration** — open the Mini App to register; admins approve new users
 - **Drink logging** — tap the + button to open the product overlay, pick a product, set quantity, and confirm
 - **Quantity support** — log multiple items at once (e.g., 3x Beer); history shows quantity prefix
 - **Payment requests** — users submit cash payments for admin approval
-- **Fiscal periods** — time-based accounting: admins close periods, negative balances become debts, all balances reset to zero
+- **Fiscal periods** — time-based accounting: admins close periods, negative balances become debts and are reset to zero
 - **Debt management** — users see outstanding debts on the home page and request payment; admins approve or reject
 - **Telegram notifications** — bot messages on key events (approvals, rejections, period closures, promotions)
 - **Message templates** — admins customize notification text and toggle individual event messages on/off
@@ -91,60 +93,7 @@ To deploy, set the new image tags in the server-config repo.
 
 ## API Endpoints
 
-### Public (authenticated user)
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/me` | Current user info (includes fiscal debt totals) |
-| GET | `/api/products` | List active products |
-| POST | `/api/transactions/purchase` | Log a drink purchase (with quantity); the same drink again within the undo window adds to it |
-| GET | `/api/favourites` | Ids of the user's favourite products |
-| PUT | `/api/favourites/{product_id}` | Pin a product to favourites |
-| DELETE | `/api/favourites/{product_id}` | Unpin a product |
-| GET | `/api/transactions/undoable` | User's purchases still inside the undo window |
-| PUT | `/api/transactions/{id}/quantity` | Change a purchase's quantity inside the undo window |
-| POST | `/api/transactions/{id}/cancel` | Undo a purchase inside the undo window |
-| POST | `/api/transactions/{id}/settle` | Close a purchase's undo window early |
-| POST | `/api/transactions/payment-request` | Request a payment (pending) |
-| GET | `/api/transactions/mine` | User's transaction history |
-| GET | `/api/leaderboard` | Active users ranked by balance |
-| GET | `/api/fiscal-periods/current` | Current open fiscal period |
-| GET | `/api/my/debts` | User's unpaid/pending fiscal debts |
-| POST | `/api/fiscal-debts/{id}/request-payment` | Request to pay a fiscal debt |
-
-### Admin
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/users` | List all users |
-| POST | `/api/users` | Add a user |
-| POST | `/api/users/bulk` | Bulk add users |
-| PUT | `/api/users/{id}/activate` | Approve / reactivate user |
-| PUT | `/api/users/{id}/deactivate` | Soft-delete user |
-| PUT | `/api/users/{id}/promote` | Make admin |
-| PUT | `/api/users/{id}/demote` | Remove admin |
-| DELETE | `/api/users/all` | Deactivate all non-admin users and reset balances |
-| GET | `/api/products/all` | List all products (including inactive) |
-| POST | `/api/products` | Create a product |
-| PUT | `/api/products/{id}` | Update a product |
-| DELETE | `/api/products/{id}` | Soft-delete a product |
-| POST | `/api/transactions/payment` | Log payment for a user |
-| GET | `/api/transactions/pending` | List pending transactions |
-| PUT | `/api/transactions/{id}/approve` | Approve transaction (undoable for the undo window; the user is told after it) |
-| PUT | `/api/transactions/{id}/reject` | Reject transaction (likewise) |
-| GET | `/api/transactions/recently-decided` | Approvals and rejections that can still be undone |
-| PUT | `/api/transactions/{id}/undo-decision` | Put an approved or rejected transaction back in Pending |
-| PUT | `/api/transactions/{id}/finish-decision` | Make an approval or rejection final now and notify the user |
-| GET | `/api/fiscal-periods` | List all fiscal periods |
-| POST | `/api/fiscal-periods/close` | Close current period (creates debts, resets balances) |
-| GET | `/api/fiscal-periods/{id}/stats` | Period statistics |
-| GET | `/api/fiscal-periods/{id}/debts` | All debts for a period |
-| GET | `/api/fiscal-debts/pending` | All pending debt payments across all periods |
-| PUT | `/api/fiscal-debts/{id}/approve` | Approve debt payment |
-| PUT | `/api/fiscal-debts/{id}/reject` | Reject debt payment |
-| PUT | `/api/fiscal-debts/{id}/mark-paid` | Mark debt as paid directly |
-| GET | `/api/message-templates` | List all message templates |
-| PUT | `/api/message-templates/{id}` | Update template text or active state |
-| POST | `/api/admin/exports` | Short-lived download link for a CSV export: purchase summary or transactions, fiscal periods, a period's debts; Finnish Excel or standard format |
-| GET | `/api/exports/{token}` | The CSV file behind a download link |
+All endpoints are under `/api`. The [API Reference](docs/API-Reference.md) lists every endpoint with its access level, parameters and behaviour; a running backend also serves interactive docs at `/docs`.
 
 ## License
 
