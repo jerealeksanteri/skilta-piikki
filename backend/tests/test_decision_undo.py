@@ -63,10 +63,28 @@ def test_approve_applies_at_once_and_holds_the_message(db, client_as, clock, out
     assert decisions.send_due_notices(db) == 0
     assert outbox == []
 
-    clock.advance(60)
+    clock.advance(65)  # the window plus the grace period in which an undo still works
+    assert decisions.send_due_notices(db) == 0
+    clock.advance(1)
     assert decisions.send_due_notices(db) == 1
     assert outbox == [(alice.telegram_id, "Alice: +10.00 €")]
     assert decisions.send_due_notices(db) == 0  # sent once only
+
+
+def test_undo_in_the_grace_period_is_never_announced(db, client_as, clock, outbox, people):
+    """The sender job waits out the grace period too, so it can't announce a decision that is then undone."""
+    admin, alice = people
+    tx_id = _request_payment(client_as(alice))
+    client_as(admin).put(f"/api/transactions/{tx_id}/approve")
+
+    clock.advance(61)  # the window has closed, but an undo is still accepted
+    assert decisions.send_due_notices(db) == 0
+    clock.advance(2)
+    assert client_as(admin).put(f"/api/transactions/{tx_id}/undo-decision").status_code == 200
+
+    clock.advance(60)
+    assert decisions.send_due_notices(db) == 0
+    assert outbox == []
 
 
 def test_undo_puts_it_back_and_nothing_is_announced(db, client_as, clock, outbox, people):
@@ -97,7 +115,7 @@ def test_undo_then_decide_again(db, client_as, clock, outbox, people):
     client_as(admin).put(f"/api/transactions/{tx_id}/undo-decision")
 
     client_as(admin).put(f"/api/transactions/{tx_id}/reject")
-    clock.advance(61)
+    clock.advance(66)
     decisions.send_due_notices(db)
 
     assert outbox == [(alice.telegram_id, "Alice: rejected 10.00 €")]

@@ -127,7 +127,7 @@ Code: [services/decisions.py](../backend/app/services/decisions.py). Tests: [tes
 
 Only payment decisions produce a message (`NOTICE_EVENTS`): `payment_approved` and `payment_rejected` [message templates](Messaging-and-Newsletters.md). Purchase decisions get the undo window but no message.
 
-The message is **held** until the undo window closes, so an undone approval is never announced. The `send_decision_notices` job in [scheduler.py](../backend/app/services/scheduler.py) runs every 10 seconds and calls `send_due_notices()`, which sends every row with `notice_pending` whose `decided_until` has passed. Messages held when the backend stopped go out on the first run after a restart. Each row is claimed by clearing `notice_pending` and committing **before** sending, so a crash can lose a message but never send it twice, and a decision undone in the meantime has no flag left to claim. See [Scheduled Jobs](Scheduled-Jobs.md).
+The message is **held** until the undo window and its `GRACE` have both passed, so an undone approval is never announced. The `send_decision_notices` job in [scheduler.py](../backend/app/services/scheduler.py) runs every 10 seconds and calls `send_due_notices()`, which sends every row with `notice_pending` whose `decided_until + GRACE` has passed, the same moment after which an undo is refused. Messages held when the backend stopped go out on the first run after a restart. Each row is claimed by clearing `notice_pending` and committing **before** sending, so a crash can lose a message but never send it twice, and a decision undone in the meantime has no flag left to claim. See [Scheduled Jobs](Scheduled-Jobs.md).
 
 ## Rewards and games
 
