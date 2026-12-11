@@ -1,6 +1,6 @@
 # Testing
 
-The backend has a pytest suite (about 180 tests, a few seconds to run) that drives the FastAPI app through `TestClient` against a fresh in-memory SQLite database per test, with authentication replaced by a fixture. Code style is enforced with ruff. The frontend has no automated tests; its checks are the TypeScript compiler, ESLint and a production build. CI runs all of these on every pull request to `main`.
+The backend has a pytest suite (about 200 tests, a few seconds to run) that drives the FastAPI app through `TestClient` against a fresh in-memory SQLite database per test, with authentication replaced by a fixture. Code style is enforced with ruff. The frontend has no automated tests; its checks are the TypeScript compiler, ESLint and a production build. CI runs all of these on every pull request to `main`.
 
 ## Backend tests
 
@@ -53,6 +53,7 @@ What this means in practice:
 | [`test_favourites.py`](../backend/tests/test_favourites.py) | Starring and unstarring products, favourites per member, unknown product, pending members refused |
 | [`test_ledger.py`](../backend/tests/test_ledger.py) | Slot spins as `game` transactions, history hiding games unless asked, fiscal close resetting balances through adjustment transactions (including deactivated members' debt), every money flow keeping balances reconciled with the ledger, the ledger check finding a tampered balance, admin-only. See [Money-and-Ledger](Money-and-Ledger.md) |
 | [`test_member_deletion.py`](../backend/tests/test_member_deletion.py) | Deleting (anonymizing) a deactivated member: writing off balance and fiscal debts, forfeiting credit, separate write-off totals in period stats, no reactivation, deletion preview amounts and blockers, refusals (active, pending, admin, pending items, open undo window), name scrubbing in old records, no messages to deleted members. See [Members-Lifecycle](Members-Lifecycle.md) |
+| [`test_message_templates.py`](../backend/tests/test_message_templates.py) | Event message templates: broken templates already stored skip their message without failing the action (single and bulk), literal braces, saving refuses unmatched braces and unknown or unsafe placeholders with a helpful 400, a broken template can still be switched off, the list shows each event's placeholders and flags broken templates |
 | [`test_money.py`](../backend/tests/test_money.py) | `to_cents` half-up rounding without float drift, small payments adding up exactly, amounts serialized as JSON numbers, more than two decimals rejected, exact report totals, whole-cent slot payouts |
 | [`test_newsletters.py`](../backend/tests/test_newsletters.py) | Newsletter endpoints: admin-only, audience counts (active users only), sending to everyone or admins, HTML sanitizing, delivered / failed counts, log order, empty and over-limit messages, unknown audiences. See [Messaging-and-Newsletters](Messaging-and-Newsletters.md) |
 | [`test_profit.py`](../backend/tests/test_profit.py) | Cost prices and profit: profit and margin in reports, missing cost not counted as profit, cost changes not rewriting past profit, cost price admin-only and audited, profit in fiscal summaries |

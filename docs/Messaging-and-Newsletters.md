@@ -59,7 +59,7 @@ All other events are sent right after the change is committed, so a failed messa
 
 - No template row, or the template is disabled → nothing is sent (`False` / `0`).
 - The member is deleted (`deleted_at` set) → skipped, since their `telegram_id` is a placeholder. See [Members-Lifecycle](Members-Lifecycle.md#delete-anonymize).
-- Rendering uses Python `str.format(**variables)`. A placeholder that isn't provided (`KeyError`) or a positional `{0}` (`IndexError`) is logged and the message is skipped.
+- Rendering is done by `render()`, a strict substitute for `str.format`: only bare `{name}` placeholders from the event's list in `EVENT_VARIABLES` are filled in, and `{{` / `}}` are literal braces. A template that breaks these rules can't be saved (see below), but one stored before that check existed is logged and its message skipped. The action that sent it still succeeds.
 - The bulk variant loads the template once, renders per member, and returns how many sends succeeded.
 
 ### Templates
@@ -71,17 +71,18 @@ The ten defaults in `MESSAGE_TEMPLATES` in [seed.py](../backend/app/seed.py) are
 Writing templates:
 
 - They are **plain text**. Event messages are sent without `parse_mode`, so HTML tags or newsletter markers appear literally.
-- Placeholders use `{name}`. A literal brace must be doubled (`{{`, `}}`). A single unmatched brace raises `ValueError` in `str.format`, which `send_event_message` doesn't catch, so it propagates to the caller (after the change was already committed).
-- Only the variables listed above are available for each event. Using another one makes the message silently not send (logged as an error).
+- Placeholders use `{name}`. A literal brace must be doubled (`{{`, `}}`).
+- Only the variables listed above are available for each event (`EVENT_VARIABLES` in [messaging.py](../backend/app/services/messaging.py), which must match what the callers pass). Positional `{0}`, attribute or index access (`{user.x}`, `{user[0]}`), conversions (`{user!r}`) and format specs (`{amount:>8}`) are not allowed.
+- Saving a template checks all of this and answers `400` with what's wrong and which placeholders the event can use, for example `Unknown placeholder {name}. This message can use: {user}, {amount}.`
 
 ### Admin UI and endpoints
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/message-templates` | All templates, ordered by `event_type`. |
-| `PUT` | `/api/message-templates/{id}` | Body `{template?, is_active?}`. Writes a `message_template.update` audit entry with the changed fields, if any changed. |
+| `GET` | `/api/message-templates` | All templates, ordered by `event_type`, each with the placeholders it may use (`variables`) and `problem`: why a stored template can't be sent, or `null`. |
+| `PUT` | `/api/message-templates/{id}` | Body `{template?, is_active?}`. A new `template` is checked first (`400` with the reason if it's broken); `is_active` alone is always accepted, so a broken template can be switched off. Writes a `message_template.update` audit entry with the changed fields, if any changed. |
 
-[AdminMessagesPage.tsx](../frontend/src/pages/AdminMessagesPage.tsx) ("💬 Message Templates" in the admin menu) lists every template with a readable event name, the variables it may use (hard-coded per event in `EVENT_VARIABLES`), a textarea, and an **Active** checkbox. A Save button appears when something changed. Unticking Active is how an event message is switched off.
+[AdminMessagesPage.tsx](../frontend/src/pages/AdminMessagesPage.tsx) ("💬 Message Templates" in the admin menu) lists every template with a readable event name, the variables it may use (from the API's `variables`), a red "Not being sent" line when the stored template is broken, a textarea, and an **Active** checkbox. A Save button appears when something changed. Unticking Active is how an event message is switched off.
 
 ## Newsletters
 

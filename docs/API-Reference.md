@@ -401,13 +401,13 @@ Routers: [messages.py](../backend/app/routers/messages.py), [newsletters.py](../
 
 **Shapes**
 
-- `MessageTemplateOut`: `id`, `event_type`, `template`, `is_active`. Templates are seeded once and can't be created or deleted through the API, only edited or switched off.
+- `MessageTemplateOut`: `id`, `event_type`, `template`, `is_active`, `variables` (the placeholders this event may use), `problem` (why the stored template can't be sent, or `null`). Templates are seeded once and can't be created or deleted through the API, only edited or switched off.
 - `NewsletterCreate`: `audience` (`everyone` or `admins`), `markup` (the editor source, at most 20,000 characters), `html` (at most 50,000 characters)
 - `NewsletterOut`: `id`, `audience`, `markup`, `html` (sanitized), `recipient_count`, `delivered_count`, `failed_count`, `created_by_id`, `created_by_name`, `created_at`
 
 **Notes**
 
-- Placeholders such as `{user}`, `{amount}` and `{reward_name}` in templates are filled in by the event that sends the message. Template updates are audited.
+- Placeholders such as `{user}`, `{amount}` and `{reward_name}` in templates are filled in by the event that sends the message. `PUT /api/message-templates/{id}` returns `400` for a template with unmatched braces or a placeholder its event doesn't provide. Template updates are audited.
 - The audience counts only include active users. `admins` means active admins.
 - `POST /api/admin/newsletters` sanitizes the HTML down to what Telegram supports. It returns `400` if the result is empty or longer than Telegram's 4096 visible characters. The messages are sent **synchronously within the request**, with a 50 ms pause between recipients, so with a big audience the request takes a while. The newsletter is stored with its delivery counts and audited.
 
