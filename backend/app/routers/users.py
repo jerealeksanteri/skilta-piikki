@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth.telegram import get_current_user, require_admin
+from app.auth.telegram import get_current_user, require_active_user, require_admin
 from app.database import get_db
 from app.models.fiscal_debt import FiscalDebt
 from app.models.user import User
@@ -75,7 +75,7 @@ def list_users(
 
 @router.get("/leaderboard", response_model=list[UserOut])
 def leaderboard(
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_active_user),
     db: Session = Depends(get_db),
 ):
     return (

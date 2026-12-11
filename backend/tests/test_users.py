@@ -1,6 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
+import pytest
+
 from app.models.audit_log import AuditLog
 from app.models.fiscal_debt import FiscalDebt
 from app.models.fiscal_period import FiscalPeriod
@@ -122,3 +124,26 @@ def test_admin_list_includes_open_fiscal_debt_total(db, make_user, client_as):
     listed = {u["id"]: u["fiscal_debt_total"] for u in client_as(admin).get("/api/users").json()}
 
     assert listed == {admin.id: 0.0, alice.id: 15.5, bob.id: 0.0}
+
+
+@pytest.mark.parametrize("path", ["/api/leaderboard", "/api/products"])
+def test_only_active_members_can_read_members_and_products(make_user, make_product, client_as, path):
+    make_product("Beer", 1.0)
+    alice = make_user("Alice")
+    pending = make_user("Pekka", is_active=False)
+    deactivated = make_user("Dana")
+    client_as(make_user("Admin", is_admin=True)).put(f"/api/users/{deactivated.id}/deactivate")
+
+    assert client_as(alice).get(path).status_code == 200
+    for outsider in (pending, deactivated):
+        r = client_as(outsider).get(path)
+        assert r.status_code == 403, (outsider.first_name, r.text)
+
+
+def test_a_pending_user_can_still_read_their_own_status(make_user, client_as):
+    pending = make_user("Pekka", is_active=False)
+
+    r = client_as(pending).get("/api/me")
+
+    assert r.status_code == 200
+    assert r.json()["is_active"] is False

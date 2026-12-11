@@ -34,7 +34,7 @@ The **Access** column in the tables below uses these levels:
 
 | Access | Dependency | Who passes |
 |---|---|---|
-| **Any user** | `get_current_user` | Any valid Telegram user, **including pending registrations and deactivated members**. The first call from an unknown Telegram ID creates a pending user. |
+| **Any user** | `get_current_user` | Any valid Telegram user, **including pending registrations and deactivated members**. The first call from an unknown Telegram ID creates a pending user. Only `GET /api/me` uses it, and it returns the caller's own record. |
 | **Member** | `require_active_user` | Users with `is_active = true`. Others get `403 "Your account is pending approval."` |
 | **Admin** | `require_admin` | Active users with `is_admin = true`. Others get `403 "Admin access required"`. |
 | **Signed link** | none | No header. The URL carries a short-lived HMAC-signed token. |
@@ -99,7 +99,7 @@ Router: [users.py](../backend/app/routers/users.py) · Schemas: [schemas/user.py
 | Method | Path | Access | Body / query | Response |
 |---|---|---|---|---|
 | GET | `/api/me` | Any user | none | `MeOut` |
-| GET | `/api/leaderboard` | Any user | none | `UserOut[]` |
+| GET | `/api/leaderboard` | Active member | none | `UserOut[]` |
 | GET | `/api/users` | Admin | none | `AdminUserOut[]` |
 | POST | `/api/users` | Admin | `UserCreate` | `UserOut` |
 | POST | `/api/users/bulk` | Admin | `{ "users": UserCreate[] }` | `UserOut[]` (only the ones created) |
@@ -123,7 +123,7 @@ Router: [users.py](../backend/app/routers/users.py) · Schemas: [schemas/user.py
 **Notes**
 
 - `GET /api/me` works for pending and deactivated users. The frontend calls it first and shows the "Access Pending" screen when `is_active` is false.
-- `GET /api/leaderboard` returns every active user, sorted by balance ascending (biggest debt first), as full `UserOut` objects (with `telegram_id` and `balance`). It only needs *Any user*, so a pending registration can read it too.
+- `GET /api/leaderboard` returns every active user, sorted by balance ascending (biggest debt first), as full `UserOut` objects (with `telegram_id` and `balance`). Pending and deactivated users get `403`.
 - `GET /api/users` leaves out deleted (anonymized) members and sorts by first name. The UI tells pending registrations (`!is_active && approved_at == null`) apart from deactivated members (`!is_active && approved_at != null`).
 - `POST /api/users` returns `409` if the `telegram_id` already exists. Users created by an admin are **active straight away**, and `approved_at` is stamped. `POST /api/users/bulk` silently skips `telegram_id`s that already exist.
 - `activate` approves a pending registration or reactivates a deactivated member. Either way it sends the `user_approved` message.
@@ -142,7 +142,7 @@ Routers: [products.py](../backend/app/routers/products.py), [favourites.py](../b
 
 | Method | Path | Access | Body / query | Response |
 |---|---|---|---|---|
-| GET | `/api/products` | Any user | none | `ProductOut[]` (active only) |
+| GET | `/api/products` | Active member | none | `ProductOut[]` (active only) |
 | GET | `/api/products/all` | Admin | none | `AdminProductOut[]` (active and inactive) |
 | POST | `/api/products` | Admin | `ProductCreate` | `AdminProductOut` |
 | PUT | `/api/products/{product_id}` | Admin | `ProductUpdate` (partial) | `AdminProductOut` |
